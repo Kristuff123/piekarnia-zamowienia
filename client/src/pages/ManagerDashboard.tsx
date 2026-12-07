@@ -5,7 +5,8 @@ import { SHOPS, PRODUCTS, SALES, ORDERS, STOCK } from "../lib/data";
 import type { StockItem } from "../lib/data";
 import { apiFetch } from "../lib/api";
 import { forecastTotalByWeek } from "../lib/forecast";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
+import { abcRows, costRevenueRows, weeklyRevenue } from "../lib/reports";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend, ComposedChart } from "recharts";
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
@@ -62,6 +63,17 @@ export default function ManagerDashboard() {
     const qty = SALES.filter((s) => shops.map((x) => x.id).includes(s.shop) && s.product === p.id).reduce((a, b) => a + b.qty, 0);
     return { name: p.name, ilość: qty };
   }).filter((x) => x.ilość > 0).sort((a, b) => b.ilość - a.ilość).slice(0, 8);
+
+  const shopIds = shops.map((s) => s.id);
+  const abc = abcRows(shopIds);
+  const costRows = costRevenueRows(shopIds);
+  const weekly = weeklyRevenue(shopIds);
+  const abcSummary = (["A", "B", "C"] as const).map((cls) => {
+    const group = abc.filter((r) => r.class === cls);
+    const revenue = group.reduce((a, b) => a + b.revenue, 0);
+    return { cls, count: group.length, revenue, share: abc.length ? (revenue / abc.reduce((a, b) => a + b.revenue, 0)) * 100 : 0 };
+  });
+  const paretoData = abc.map((r) => ({ name: r.name.split(" ")[0], przychód: r.revenue, udział: r.cumulative }));
 
   const trendData = [
     { d: "Pn", obecny: totalRev * 0.85, poprzedni: totalRev * 0.78 },
@@ -218,31 +230,74 @@ export default function ManagerDashboard() {
           <table className="table">
             <thead><tr><th>{t("manager.abc_class")}</th><th>{t("manager.abc_products")}</th><th className="num">{t("manager.abc_revenue")}</th><th className="num">{t("manager.abc_share")}</th></tr></thead>
             <tbody>
-              {(() => {
-                const sorted = byProduct.map((p) => ({ ...p, rev: p.ilość * (PRODUCTS.find((x) => x.name === p.name)?.price ?? 1) })).sort((a, b) => b.rev - a.rev);
-                const total = sorted.reduce((a, b) => a + b.rev, 0);
-                let cum = 0;
-                const classes: Record<string, { count: number; rev: number }> = { A: { count: 0, rev: 0 }, B: { count: 0, rev: 0 }, C: { count: 0, rev: 0 } };
-                sorted.forEach((p) => {
-                  cum += p.rev;
-                  const pct = (cum / total) * 100;
-                  const cls = pct <= 80 ? "A" : pct <= 95 ? "B" : "C";
-                  classes[cls].count += 1;
-                  classes[cls].rev += p.rev;
-                });
-                return (["A", "B", "C"] as const).map((c) => (
-                  <tr key={c}>
-                    <td style={{ fontWeight: 600 }}>{c}</td>
-                    <td>{classes[c].count}</td>
-                    <td className="num">{classes[c].rev.toFixed(0)} zł</td>
-                    <td className="num">{total ? ((classes[c].rev / total) * 100).toFixed(1) : 0}%</td>
-                  </tr>
-                ));
-              })()}
+              {abcSummary.map((r) => (
+                <tr key={r.cls}>
+                  <td style={{ fontWeight: 600 }}>{r.cls}</td>
+                  <td>{r.count}</td>
+                  <td className="num">{r.revenue.toFixed(0)} zł</td>
+                  <td className="num">{r.share.toFixed(1)}%</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
         <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{t("manager.abc_hint")}</p>
+      </div>
+
+      <div className="card">
+        <h2 className="section">{t("manager.section_pareto")}</h2>
+        <div style={{ height: 260 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={paretoData}>
+              <CartesianGrid stroke="#f0f1f2" vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#5d5f60" }} />
+              <YAxis yAxisId="rev" tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <YAxis yAxisId="pct" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <Tooltip />
+              <Legend />
+              <Bar yAxisId="rev" dataKey="przychód" fill="#1b6c80" radius={[4, 4, 0, 0]} />
+              <Line yAxisId="pct" type="monotone" dataKey="udział" stroke="#a86f0c" strokeWidth={2} dot={{ r: 3 }} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{t("manager.pareto_hint")}</p>
+      </div>
+
+      <div className="card">
+        <h2 className="section">{t("manager.section_cost_revenue")}</h2>
+        <div style={{ overflowX: "auto" }}>
+          <table className="table">
+            <thead><tr><th>{t("manager.abc_products")}</th><th className="num">{t("manager.compare_revenue")}</th><th className="num">{t("manager.cost")}</th><th className="num">{t("manager.margin")}</th><th className="num">{t("manager.margin_pct")}</th></tr></thead>
+            <tbody>
+              {costRows.map((r) => (
+                <tr key={r.product}>
+                  <td style={{ fontWeight: 500 }}>{r.name}</td>
+                  <td className="num">{r.revenue.toFixed(0)} zł</td>
+                  <td className="num">{r.cost.toFixed(0)} zł</td>
+                  <td className="num">{r.margin.toFixed(0)} zł</td>
+                  <td className="num">{r.marginPct.toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{t("manager.cost_hint")}</p>
+      </div>
+
+      <div className="card">
+        <h2 className="section">{t("manager.section_weekly_revenue")}</h2>
+        <div style={{ height: 220 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={weekly}>
+              <CartesianGrid stroke="#f0f1f2" vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <YAxis tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <Tooltip />
+              <Legend />
+              <Line type="monotone" dataKey="przychód" stroke="#1b6c80" strokeWidth={2} dot={{ r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <div className="card">

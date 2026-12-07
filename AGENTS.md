@@ -27,6 +27,7 @@ Lint: `cd client && npm run lint`, `cd server && npm run lint`. CI: `.github/wor
 - `client/src/lib/data.ts` — mock data + shared types (Order, OrderLine, Cake, Stock, AuditEntry, …)
 - `client/src/lib/api.ts` — `apiFetch` helper (adds `auth_token` Bearer header + `credentials: include`)
 - `client/src/lib/i18n.tsx` — `useT()` / `LanguageProvider` (PL/EN); wrap app in `LanguageProvider`
+- `client/src/lib/reports.ts` — raporty managera: klasy ABC (A≤80%, B≤95%, C), dane do wykresu Pareto, koszt–przychód (koszt = 60% przychodu, marża 40%), tygodniowy przychód z `SALES_HISTORY`
 - `client/src/lib/templates.ts` — szablony zamówień zapisane w `localStorage` (`order_templates`), z seedami demo dla sklepów s1–s3; współdzielone w ramach sklepu, edycja w `OrderPage`
 - `client/src/lib/forecast.ts` — prognoza popytu na podstawie tygodniowej historii sprzedaży (`SALES_HISTORY` w `data.ts`): wygładzanie wykładnicze (α=0.5), trend z ostatnich 4 punktów, mnożnik sezonowy miesiąca. Używana w `ShopDashboard` (tabela sugerowanych ilości), `ManagerDashboard` (wykres 4 tygodni) i `OrderPage` (przycisk „Użyj prognozy”)
 - `server/server.js` — helmet, CORS (`CLIENT_ORIGIN`), rate-limit 20/15min on `/api/auth/login`, cookie-parser, 1MB body limit, `Cache-Control: no-store`, 404/500 handlers; exports `app`, listens only when run directly (so supertest can import it)
