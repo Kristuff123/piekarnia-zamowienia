@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { PRODUCTS, MIN_QTY, SHOPS, Order, ORDERS, CAKES, ALLERGIES, Cake, CakeConfig, OrderLine, reserveStock } from "../lib/data";
+import { PRODUCTS, MIN_QTY, SHOPS, STOCK, Order, ORDERS, CAKES, ALLERGIES, Cake, CakeConfig, OrderLine, reserveStock } from "../lib/data";
 import type { OrderTemplate } from "../lib/data";
 import { apiFetch } from "../lib/api";
 import { forecastRows } from "../lib/forecast";
@@ -59,7 +59,11 @@ export default function OrderPage() {
     const rows = forecastRows([shopId]);
     const next = { ...qty };
     rows.forEach((f) => {
-      next[f.product] = Math.max(mins[f.product] ?? 0, f.forecastQty);
+      const available = STOCK.find((s) => s.product === f.product)?.qty;
+      const recommended = f.upper; // górna granica przedziału 95% = rekomendacja z buforem
+      next[f.product] = available === undefined
+        ? Math.max(mins[f.product] ?? 0, recommended)
+        : Math.max(mins[f.product] ?? 0, Math.min(recommended, available));
     });
     setQty(next);
   };

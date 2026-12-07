@@ -123,13 +123,14 @@ export default function ShopDashboard() {
         <h2 className="section">{t("shop.section_forecast")}</h2>
         <div style={{ overflowX: "auto" }}>
           <table className="table">
-            <thead><tr><th>{t("shop.col_product")}</th><th className="num">{t("shop.forecast_current")}</th><th className="num">{t("shop.forecast_suggested")}</th><th className="num">{t("shop.forecast_revenue")}</th><th className="num">{t("shop.forecast_trend")}</th></tr></thead>
+            <thead><tr><th>{t("shop.col_product")}</th><th className="num">{t("shop.forecast_current")}</th><th className="num">{t("shop.forecast_suggested")}</th><th className="num">{t("shop.forecast_interval")}</th><th className="num">{t("shop.forecast_revenue")}</th><th className="num">{t("shop.forecast_trend")}</th></tr></thead>
             <tbody>
               {forecastRows([shopId]).map((f) => (
                 <tr key={f.product}>
                   <td style={{ fontWeight: 500 }}>{f.name}</td>
                   <td className="num">{f.currentQty}</td>
                   <td className="num" style={{ fontWeight: 600 }}>{f.forecastQty}</td>
+                  <td className="num">{f.lower}–{f.upper}</td>
                   <td className="num">{f.forecastRevenue.toFixed(2)} zł</td>
                   <td className="num" style={{ color: f.trend > 1 ? "var(--accent)" : f.trend < 1 ? "var(--negative)" : "var(--muted)" }}>{(f.trend * 100).toFixed(0)}%</td>
                 </tr>

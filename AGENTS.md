@@ -12,6 +12,7 @@ All data is in-memory mock. The UI reads `client/src/lib/data.ts`; the API has i
 - API dev: `cd server && cp .env.example .env && npm install && npm run dev` (nodemon, port 5000). `server/.env` is loaded from the CWD, so run it from `server/`.
 - Client typecheck: `cd client && npm run typecheck` (`tsc --noEmit`)
 - Client build: `cd client && npm run build` (runs `tsc --noEmit && vite build`)
+- Forecast math tests: `cd client && npm run test:forecast` (Node `--experimental-strip-types`, 8 assertions in `client/scripts/check-forecast.mjs`, no test framework)
 - API start (prod): `cd server && npm start` (`node server.js`)
 - API tests: `cd server && npm test` (Jest, `--runInBand`, 61 tests in 6 suites — `api`, `login`, `webhook`, `authz`, `orders`, `manager` — in-memory; `server.js` only listens when run directly, so `supertest` can import it without starting the server)
 - Single test: `cd server && npx jest tests/api.test.js -t "health"`
@@ -29,7 +30,8 @@ Lint: `cd client && npm run lint`, `cd server && npm run lint`. CI: `.github/wor
 - `client/src/lib/i18n.tsx` — `useT()` / `LanguageProvider` (PL/EN); wrap app in `LanguageProvider`
 - `client/src/lib/reports.ts` — raporty managera: klasy ABC (A≤80%, B≤95%, C), dane do wykresu Pareto, koszt–przychód (koszt = 60% przychodu, marża 40%), tygodniowy przychód z `SALES_HISTORY`
 - `client/src/lib/templates.ts` — szablony zamówień zapisane w `localStorage` (`order_templates`), z seedami demo dla sklepów s1–s3; współdzielone w ramach sklepu, edycja w `OrderPage`
-- `client/src/lib/forecast.ts` — prognoza popytu na podstawie tygodniowej historii sprzedaży (`SALES_HISTORY` w `data.ts`): wygładzanie wykładnicze (α=0.5), trend z ostatnich 4 punktów, mnożnik sezonowy miesiąca. Używana w `ShopDashboard` (tabela sugerowanych ilości), `ManagerDashboard` (wykres 4 tygodni) i `OrderPage` (przycisk „Użyj prognozy”)
+- `client/src/lib/forecastMath.ts` — czysta matematyka prognozy (bez zależności): EMA z wagą per kategoria, nachylenie regresji z tłumieniem φ i clampem ±15–30%, mnożnik sezonowy, bufor `z·σ` z błędów jednokrokowych, przedział ufności, rolling-origin `backtest()` z baseline'ami (poprzedni tydzień, średnia 4 tygodni), `recommendQty()` z capem stanu magazynu. Testy: `client/scripts/check-forecast.mjs`
+- `client/src/lib/forecast.ts` — warstwa danych prognozy: agregacja `SALES_HISTORY` per sklep/produkt, parametry per kategoria, zimny start skalowany udziałem sklepu, `forecastRows()` (z `lower`/`upper`/`buffer`/`coldStart`), `forecastTotalByWeek()` (4 tygodnie z przedziałem), `forecastQuality()` (MAPE/WAPE modelu vs baseline'y). Używana w `ShopDashboard` (tabela z przedziałem 95%), `ManagerDashboard` (karta jakości + wykres) i `OrderPage` („Użyj prognozy” z capem `STOCK`)
 - `server/server.js` — helmet, CORS (`CLIENT_ORIGIN`), rate-limit 20/15min on `/api/auth/login`, cookie-parser, 1MB body limit, `Cache-Control: no-store`, 404/500 handlers; exports `app`, listens only when run directly (so supertest can import it)
 - `server/routes/data.js` — shops/products/min-qty/dashboard/audit/stock/webhooks/api-keys/backup/price-history/tracking; zod validation on `:shopId` params; `min-qty`/`dashboard`/`shop-settings` limited to `req.user.shops`, `stock/adjust` needs `admin`/`approve`/`manage_stock`, `POST /suppliers` needs `manage_suppliers`, `PATCH /shop-settings` needs `manage_settings` (see Security)
 - `server/middleware/auth.js` — `auth` verifies Bearer token or `kortex_session` cookie; `sign()` hardcodes 8h expiry

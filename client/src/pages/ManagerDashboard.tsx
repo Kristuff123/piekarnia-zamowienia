@@ -4,7 +4,7 @@ import { useT } from "../lib/i18n";
 import { SHOPS, PRODUCTS, SALES, ORDERS, STOCK, SUPPLIERS, SHOP_SETTINGS } from "../lib/data";
 import type { StockItem, Supplier, ShopSettings } from "../lib/data";
 import { apiFetch } from "../lib/api";
-import { forecastTotalByWeek } from "../lib/forecast";
+import { forecastTotalByWeek, forecastQuality } from "../lib/forecast";
 import { abcRows, costRevenueRows, weeklyRevenue } from "../lib/reports";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend, ComposedChart } from "recharts";
 
@@ -136,6 +136,7 @@ export default function ManagerDashboard() {
     return { cls, count: group.length, revenue, share: abc.length ? (revenue / abc.reduce((a, b) => a + b.revenue, 0)) * 100 : 0 };
   });
   const paretoData = abc.map((r) => ({ name: r.name.split(" ")[0], przychód: r.revenue, udział: r.cumulative }));
+  const quality = forecastQuality(shopIds);
 
   const trendData = [
     { d: "Pn", obecny: totalRev * 0.85, poprzedni: totalRev * 0.78 },
@@ -431,6 +432,34 @@ export default function ManagerDashboard() {
             </LineChart>
           </ResponsiveContainer>
         </div>
+      </div>
+
+      <div className="card">
+        <h2 className="section">{t("manager.section_forecast_quality")}</h2>
+        <div style={{ overflowX: "auto" }}>
+          <table className="table">
+            <thead><tr><th>{t("manager.quality_col")}</th><th className="num">MAPE</th><th className="num">WAPE</th></tr></thead>
+            <tbody>
+              {(() => {
+                const q = quality;
+                return [
+                  { label: t("manager.quality_model"), m: q.model },
+                  { label: t("manager.quality_naive"), m: q.naive },
+                  { label: t("manager.quality_average"), m: q.average },
+                ].map((row) => (
+                  <tr key={row.label} style={{ fontWeight: row.label === t("manager.quality_model") ? 600 : 400 }}>
+                    <td>{row.label}</td>
+                    <td className="num">{row.m.mape.toFixed(1)}%</td>
+                    <td className="num">{row.m.wape.toFixed(1)}%</td>
+                  </tr>
+                ));
+              })()}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+          {t("manager.quality_hint", { products: quality.products, periods: quality.periods, verdict: quality.beatsBaseline ? t("manager.quality_better") : t("manager.quality_worse") })}
+        </p>
       </div>
 
       <div className="card">

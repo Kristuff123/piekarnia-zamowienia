@@ -17,6 +17,7 @@ npm install
 npm run dev   # http://localhost:5173
 npm run typecheck
 npm run build
+npm run test:forecast   # 8 testów matematyki prognozy (Node, bez frameworka)
 npx playwright install chromium   # jednorazowo, dla testów E2E
 ```
 
