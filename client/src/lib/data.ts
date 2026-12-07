@@ -377,3 +377,34 @@ export const SALES_HISTORY: SaleRow[] = (() => {
 
 /** Bieżący tydzień (ostatnie zdjęcie) – używany przez dashboardy. */
 export const SALES: SaleRow[] = SALES_HISTORY.filter((r) => r.date === "2026-10-28");
+
+// Dostawcy i ustawienia sklepu – dane mockowe zgodne z server/routes/data.js
+export interface Supplier {
+  id: string;
+  name: string;
+  contact: string;
+  email: string;
+  products: string[];
+  leadDays: number;
+}
+
+export const SUPPLIERS: Supplier[] = [
+  { id: "d1", name: "Piekarnia Bagietka", contact: "Jan Kowalski", email: "kontakt@bagietka.pl", products: ["p1", "p2", "p3"], leadDays: 2 },
+  { id: "d2", name: "Cukiernia Śląska", contact: "Anna Wiśniewska", email: "biuro@cukiernia-slaska.pl", products: ["p4", "p5", "p6"], leadDays: 3 },
+  { id: "d3", name: "Kawy Świata", contact: "Piotr Nowak", email: "handel@kawy-swiat.pl", products: ["p8"], leadDays: 5 },
+];
+
+export interface ShopSettings {
+  shopId: string;
+  cutoffHour: string;
+  deliveryDays: string;
+  minOrderValue: number;
+  emailAlerts: boolean;
+}
+
+export const SHOP_SETTINGS: ShopSettings[] = [
+  { shopId: "s1", cutoffHour: "18:00", deliveryDays: "wtorek, piątek", minOrderValue: 200, emailAlerts: true },
+  { shopId: "s2", cutoffHour: "17:00", deliveryDays: "poniedziałek, czwartek", minOrderValue: 150, emailAlerts: true },
+  { shopId: "s3", cutoffHour: "19:00", deliveryDays: "środa, sobota", minOrderValue: 250, emailAlerts: false },
+  { shopId: "s4", cutoffHour: "18:30", deliveryDays: "czwartek", minOrderValue: 180, emailAlerts: true },
+];

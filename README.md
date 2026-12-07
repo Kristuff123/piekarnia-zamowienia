@@ -26,14 +26,14 @@ cd server
 cp .env.example .env
 npm install
 npm run dev   # http://localhost:5000
-npm test      # Jest, 48 testów (in-memory)
+npm test      # Jest, 61 testów (in-memory)
 npm start     # produkcyjne
 ```
 
 ## Role i widoki
 
 - **user** — pulpit sklepu, nowe zamówienie (z ilościami minimalnymi), historia
-- **manager** — zbiorczy widok przypisanych sklepów, najlepiej sprzedające się pozycje, analiza ABC, śledzenie dostaw, korekta stanu magazynu (uprawnienie `approve`)
+- **manager** — zbiorczy widok przypisanych sklepów, raporty (ABC, Pareto, koszt–przychód, prognozy), korekta stanu magazynu (`approve`/`manage_stock`), zarządzanie dostawcami (`manage_suppliers`) i ustawieniami sklepu (`manage_settings`)
 - **admin** — wszystkie sklepy, konfiguracja ilości minimalnych, audit log, 2FA, webhooki, klucze API, kopie zapasowe, historia cen
 
 ## Zmienne środowiskowe (server/.env)
@@ -78,5 +78,5 @@ Login: `anna.sklep1` / `demo`, `maria.manager` / `demo`, `admin` / `demo`, `jan.
 
 ## Testy
 
-- Serwer: `cd server && npm test` (Jest, 48 testów w 5 zestawach: `api`, `login`, `webhook`, `authz`, `orders`; in-memory)
+- Serwer: `cd server && npm test` (Jest, 61 testów w 6 zestawach: `api`, `login`, `webhook`, `authz`, `orders`, `manager`; in-memory)
 - E2E: `cd client && npx playwright test` (wymaga uruchomionego serwera i klienta; przeglądarkę instaluje się raz przez `npx playwright install chromium`)

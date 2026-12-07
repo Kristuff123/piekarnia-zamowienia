@@ -13,7 +13,7 @@ All data is in-memory mock. The UI reads `client/src/lib/data.ts`; the API has i
 - Client typecheck: `cd client && npm run typecheck` (`tsc --noEmit`)
 - Client build: `cd client && npm run build` (runs `tsc --noEmit && vite build`)
 - API start (prod): `cd server && npm start` (`node server.js`)
-- API tests: `cd server && npm test` (Jest, `--runInBand`, 48 tests in 5 suites — `api`, `login`, `webhook`, `authz`, `orders` — in-memory; `server.js` only listens when run directly, so `supertest` can import it without starting the server)
+- API tests: `cd server && npm test` (Jest, `--runInBand`, 61 tests in 6 suites — `api`, `login`, `webhook`, `authz`, `orders`, `manager` — in-memory; `server.js` only listens when run directly, so `supertest` can import it without starting the server)
 - Single test: `cd server && npx jest tests/api.test.js -t "health"`
 - E2E: `cd client && npx playwright test` (specs in `client/e2e/`, baseURL `:5173`; requires **both** dev servers running on :5173 and :5000; first run needs `npx playwright install chromium`)
 
@@ -31,12 +31,12 @@ Lint: `cd client && npm run lint`, `cd server && npm run lint`. CI: `.github/wor
 - `client/src/lib/templates.ts` — szablony zamówień zapisane w `localStorage` (`order_templates`), z seedami demo dla sklepów s1–s3; współdzielone w ramach sklepu, edycja w `OrderPage`
 - `client/src/lib/forecast.ts` — prognoza popytu na podstawie tygodniowej historii sprzedaży (`SALES_HISTORY` w `data.ts`): wygładzanie wykładnicze (α=0.5), trend z ostatnich 4 punktów, mnożnik sezonowy miesiąca. Używana w `ShopDashboard` (tabela sugerowanych ilości), `ManagerDashboard` (wykres 4 tygodni) i `OrderPage` (przycisk „Użyj prognozy”)
 - `server/server.js` — helmet, CORS (`CLIENT_ORIGIN`), rate-limit 20/15min on `/api/auth/login`, cookie-parser, 1MB body limit, `Cache-Control: no-store`, 404/500 handlers; exports `app`, listens only when run directly (so supertest can import it)
-- `server/routes/data.js` — shops/products/min-qty/dashboard/audit/stock/webhooks/api-keys/backup/price-history/tracking; zod validation on `:shopId` params; `min-qty`/`dashboard` limited to `req.user.shops`, `stock/adjust` needs `admin` or `approve` (see Security)
+- `server/routes/data.js` — shops/products/min-qty/dashboard/audit/stock/webhooks/api-keys/backup/price-history/tracking; zod validation on `:shopId` params; `min-qty`/`dashboard`/`shop-settings` limited to `req.user.shops`, `stock/adjust` needs `admin`/`approve`/`manage_stock`, `POST /suppliers` needs `manage_suppliers`, `PATCH /shop-settings` needs `manage_settings` (see Security)
 - `server/middleware/auth.js` — `auth` verifies Bearer token or `kortex_session` cookie; `sign()` hardcodes 8h expiry
 
 ## Roles & permissions
 
-Roles: `user` / `manager` / `admin`. Granular permissions: `view`, `order`, `approve`, `admin`. Order submission gated on `order` permission. Manager sees assigned shops; admin sees all. Stock adjustment (`POST /api/stock/adjust`) requires `admin` or the `approve` permission — `maria.manager` has it, `anna.sklep1` and `jan.sklep1` get `403`. Demo logins: `anna.sklep1/demo`, `piotr.sklep2/demo`, `maria.manager/demo` (2FA), `admin/demo` (2FA), `jan.sklep1/demo` (view-only).
+Roles: `user` / `manager` / `admin`. Granular permissions: `view`, `order`, `approve`, `admin`, `manage_stock`, `manage_suppliers`, `manage_settings`. Order submission gated on `order` permission. Manager sees assigned shops; admin sees all. Stock adjustment (`POST /api/stock/adjust`) requires `admin`, `approve` or `manage_stock`. `maria.manager` and `admin` also have `manage_suppliers` and `manage_settings` — they can add suppliers (`POST /api/suppliers`) and edit settings of assigned shops (`PATCH /api/shop-settings/:shopId`), while `anna.sklep1` and `jan.sklep1` get `403`. Demo logins: `anna.sklep1/demo`, `piotr.sklep2/demo`, `maria.manager/demo` (2FA), `admin/demo` (2FA), `jan.sklep1/demo` (view-only).
 
 ## Design
 
@@ -54,7 +54,7 @@ Design direction "Framed sheet" (light): tokens in `client/src/styles.css` (plai
 
 - `server/server.js`: helmet, strict CORS (`CLIENT_ORIGIN`), rate-limit on `/api/auth/login`, body limit 1MB, `Cache-Control: no-store`, 404/500 handlers.
 - `routes/auth.js`: zod validation on login body; optional httpOnly cookie (`AUTH_COOKIE_MODE` = `off` / `dual` / `only`).
-- `routes/data.js`: zod validation on `:shopId`; webhook SSRF guard (`WEBHOOK_BLOCK_PRIVATE`, `1` = block private ranges) and HMAC signing.
+- `routes/data.js`: zod validation on `:shopId`, supplier body and shop-settings body; `POST /suppliers` requires `manage_suppliers`, `PATCH /shop-settings/:shopId` requires `manage_settings` plus shop scope; covered by `server/tests/manager.test.js`. Webhook SSRF guard (`WEBHOOK_BLOCK_PRIVATE`, `1` = block private ranges) and HMAC signing.
 - Secrets only in `server/.env` (never commit). Root `.env.example` + `server/.env.example`.
 - `.gitignore` excludes `.env`, `dist/`, `node_modules/`, `test-results/`, `.taste-skill/`.
 

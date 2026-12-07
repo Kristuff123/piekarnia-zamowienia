@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { SHOPS, PRODUCTS, SALES, ORDERS, STOCK } from "../lib/data";
-import type { StockItem } from "../lib/data";
+import { SHOPS, PRODUCTS, SALES, ORDERS, STOCK, SUPPLIERS, SHOP_SETTINGS } from "../lib/data";
+import type { StockItem, Supplier, ShopSettings } from "../lib/data";
 import { apiFetch } from "../lib/api";
 import { forecastTotalByWeek } from "../lib/forecast";
 import { abcRows, costRevenueRows, weeklyRevenue } from "../lib/reports";
@@ -15,12 +15,74 @@ export default function ManagerDashboard() {
 
   // Korekta magazynu: admin lub rola z uprawnieniem "approve" (zgodnie z API).
   const canAdjustStock = !!user && (user.role === "admin" || user.permissions.includes("approve"));
+  const canManageSuppliers = !!user && (user.role === "admin" || user.permissions.includes("manage_suppliers"));
+  const canManageSettings = !!user && (user.role === "admin" || user.permissions.includes("manage_settings"));
   const [stock, setStock] = useState<StockItem[]>(STOCK);
   const [adjProduct, setAdjProduct] = useState(PRODUCTS[0]?.id ?? "");
   const [adjDelta, setAdjDelta] = useState("");
   const [adjReason, setAdjReason] = useState("");
   const [adjSaving, setAdjSaving] = useState(false);
   const [adjState, setAdjState] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const [suppliers, setSuppliers] = useState<Supplier[]>(SUPPLIERS);
+  const [supName, setSupName] = useState("");
+  const [supContact, setSupContact] = useState("");
+  const [supEmail, setSupEmail] = useState("");
+  const [supLeadDays, setSupLeadDays] = useState("2");
+  const [supState, setSupState] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const [settingsShop, setSettingsShop] = useState(shops[0]?.id ?? "s1");
+  const [settings, setSettings] = useState<ShopSettings>(SHOP_SETTINGS.find((x) => x.shopId === settingsShop) ?? SHOP_SETTINGS[0]);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsState, setSettingsState] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!canManageSuppliers) return;
+    apiFetch<Supplier[]>("/suppliers").then((d) => { if (d) setSuppliers(d); });
+  }, [canManageSuppliers]);
+
+  useEffect(() => {
+    if (!canManageSettings) return;
+    apiFetch<ShopSettings>(`/shop-settings/${settingsShop}`).then((d) => { if (d) setSettings(d); });
+  }, [canManageSettings, settingsShop]);
+
+  const addSupplier = async () => {
+    if (!supName.trim() || !supContact.trim() || !supEmail.trim()) {
+      setSupState({ kind: "error", text: t("manager.supplier_validate") });
+      return;
+    }
+    const res = await apiFetch<Supplier>("/suppliers", {
+      method: "POST",
+      body: JSON.stringify({ name: supName.trim(), contact: supContact.trim(), email: supEmail.trim(), products: [], leadDays: Number(supLeadDays) }),
+    });
+    if (!res) {
+      setSupState({ kind: "error", text: t("manager.supplier_error") });
+      return;
+    }
+    setSuppliers((prev) => [...prev, res]);
+    setSupName(""); setSupContact(""); setSupEmail(""); setSupLeadDays("2");
+    setSupState({ kind: "ok", text: t("manager.supplier_saved", { name: res.name }) });
+  };
+
+  const saveSettings = async () => {
+    setSettingsSaving(true);
+    const res = await apiFetch<ShopSettings>(`/shop-settings/${settingsShop}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        cutoffHour: settings.cutoffHour,
+        deliveryDays: settings.deliveryDays,
+        minOrderValue: Number(settings.minOrderValue),
+        emailAlerts: settings.emailAlerts,
+      }),
+    });
+    setSettingsSaving(false);
+    if (!res) {
+      setSettingsState({ kind: "error", text: t("manager.settings_error") });
+      return;
+    }
+    setSettings(res);
+    setSettingsState({ kind: "ok", text: t("manager.settings_saved") });
+  };
 
   useEffect(() => {
     if (!canAdjustStock) return;
@@ -188,6 +250,60 @@ export default function ManagerDashboard() {
             </table>
           </div>
           <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{t("manager.stock_hint")}</p>
+        </div>
+      )}
+
+      {canManageSuppliers && (
+        <div className="card">
+          <h2 className="section">{t("manager.section_suppliers")}</h2>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+            <input className="input" placeholder={t("manager.supplier_name")} value={supName} onChange={(e) => setSupName(e.target.value)} style={{ flex: 1, minWidth: 140 }} aria-label={t("manager.supplier_name")} />
+            <input className="input" placeholder={t("manager.supplier_contact")} value={supContact} onChange={(e) => setSupContact(e.target.value)} style={{ flex: 1, minWidth: 140 }} aria-label={t("manager.supplier_contact")} />
+            <input className="input" type="email" placeholder={t("manager.supplier_email")} value={supEmail} onChange={(e) => setSupEmail(e.target.value)} style={{ flex: 1, minWidth: 180 }} aria-label={t("manager.supplier_email")} />
+            <input className="input" type="number" min={0} max={90} placeholder={t("manager.supplier_lead")} value={supLeadDays} onChange={(e) => setSupLeadDays(e.target.value)} style={{ width: 110 }} aria-label={t("manager.supplier_lead")} />
+            <button className="btn btn-primary" onClick={addSupplier}>{t("manager.supplier_add")}</button>
+          </div>
+          {supState && (
+            <p role="status" style={{ fontSize: 12, marginTop: 0, marginBottom: 8, color: supState.kind === "ok" ? "var(--accent)" : "var(--negative)" }}>{supState.text}</p>
+          )}
+          <div style={{ overflowX: "auto" }}>
+            <table className="table">
+              <thead><tr><th>{t("manager.supplier_name")}</th><th>{t("manager.supplier_contact")}</th><th>{t("manager.supplier_email")}</th><th>{t("manager.supplier_products")}</th><th className="num">{t("manager.supplier_lead")}</th></tr></thead>
+              <tbody>
+                {suppliers.map((s) => (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 500 }}>{s.name}</td>
+                    <td>{s.contact}</td>
+                    <td>{s.email}</td>
+                    <td>{s.products.map((id) => PRODUCTS.find((p) => p.id === id)?.name ?? id).join(", ") || "—"}</td>
+                    <td className="num">{s.leadDays}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {canManageSettings && (
+        <div className="card">
+          <h2 className="section">{t("manager.section_settings")}</h2>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+            <select className="input" style={{ width: 220 }} value={settingsShop} onChange={(e) => setSettingsShop(e.target.value)} aria-label={t("manager.settings_shop")}>
+              {shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <input className="input" type="time" value={settings.cutoffHour} onChange={(e) => setSettings({ ...settings, cutoffHour: e.target.value })} aria-label={t("manager.settings_cutoff")} />
+            <input className="input" placeholder={t("manager.settings_days")} value={settings.deliveryDays} onChange={(e) => setSettings({ ...settings, deliveryDays: e.target.value })} style={{ flex: 1, minWidth: 160 }} aria-label={t("manager.settings_days")} />
+            <input className="input" type="number" min={0} placeholder={t("manager.settings_min")} value={settings.minOrderValue} onChange={(e) => setSettings({ ...settings, minOrderValue: Number(e.target.value) })} style={{ width: 120 }} aria-label={t("manager.settings_min")} />
+            <label className="row" style={{ gap: 6, alignItems: "center" }}>
+              <input type="checkbox" checked={settings.emailAlerts} onChange={(e) => setSettings({ ...settings, emailAlerts: e.target.checked })} />
+              {t("manager.settings_alerts")}
+            </label>
+            <button className="btn btn-primary" onClick={saveSettings} disabled={settingsSaving}>{settingsSaving ? t("generic.save") + "…" : t("manager.settings_save")}</button>
+          </div>
+          {settingsState && (
+            <p role="status" style={{ fontSize: 12, marginTop: 0, marginBottom: 8, color: settingsState.kind === "ok" ? "var(--accent)" : "var(--negative)" }}>{settingsState.text}</p>
+          )}
         </div>
       )}
 

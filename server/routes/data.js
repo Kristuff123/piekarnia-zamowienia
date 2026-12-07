@@ -8,9 +8,22 @@ const shopIdSchema = z.string().regex(/^s[0-9]+$/);
 // admin widzi wszystkie sklepy, pozostali tylko przypisane w tokenie
 const canAccessShop = (user, shopId) => user.role === "admin" || (user.shops || []).includes(shopId);
 
-// magazyn centralny: admin lub rola z uprawnieniem "approve" (manager)
+const hasPermission = (user, permission) =>
+  user.role === "admin" || (user.permissions || []).includes(permission);
+
+// magazyn centralny: admin, "approve" lub nowe uprawnienie "manage_stock"
 const requireStockAdjust = (req, res, next) =>
-  req.user.role === "admin" || (req.user.permissions || []).includes("approve")
+  hasPermission(req.user, "approve") || hasPermission(req.user, "manage_stock")
+    ? next()
+    : res.status(403).json({ error: "forbidden" });
+
+const requireManageSuppliers = (req, res, next) =>
+  hasPermission(req.user, "manage_suppliers")
+    ? next()
+    : res.status(403).json({ error: "forbidden" });
+
+const requireManageSettings = (req, res, next) =>
+  hasPermission(req.user, "manage_settings")
     ? next()
     : res.status(403).json({ error: "forbidden" });
 
@@ -32,6 +45,19 @@ const STOCK = [
   { product: "p3", qty: 240, min: 100, location: "Magazyn główny", expiry: "2026-11-07" },
   { product: "p6", qty: 45, min: 60, location: "Magazyn główny", expiry: "2026-11-06" },
   { product: "p4", qty: 6, min: 10, location: "Magazyn główny", expiry: "2026-11-12" },
+];
+
+const SUPPLIERS = [
+  { id: "d1", name: "Piekarnia Bagietka", contact: "Jan Kowalski", email: "kontakt@bagietka.pl", products: ["p1", "p2", "p3"], leadDays: 2 },
+  { id: "d2", name: "Cukiernia Śląska", contact: "Anna Wiśniewska", email: "biuro@cukiernia-slaska.pl", products: ["p4", "p5", "p6"], leadDays: 3 },
+  { id: "d3", name: "Kawy Świata", contact: "Piotr Nowak", email: "handel@kawy-swiat.pl", products: ["p8"], leadDays: 5 },
+];
+
+const SHOP_SETTINGS = [
+  { shopId: "s1", cutoffHour: "18:00", deliveryDays: "wtorek, piątek", minOrderValue: 200, emailAlerts: true },
+  { shopId: "s2", cutoffHour: "17:00", deliveryDays: "poniedziałek, czwartek", minOrderValue: 150, emailAlerts: true },
+  { shopId: "s3", cutoffHour: "19:00", deliveryDays: "środa, sobota", minOrderValue: 250, emailAlerts: false },
+  { shopId: "s4", cutoffHour: "18:30", deliveryDays: "czwartek", minOrderValue: 180, emailAlerts: true },
 ];
 
 const crypto = require("crypto");
@@ -116,6 +142,52 @@ router.post("/stock/adjust", auth, requireStockAdjust, (req, res) => {
   const entry = { id: "a" + (AUDIT_LOG.length + 1), at: new Date().toISOString().slice(0, 16).replace("T", " "), user: req.user.login, action: "Korekta stanu", target: `${product}: ${delta >= 0 ? "+" : ""}${delta} (${reason})` };
   AUDIT_LOG.unshift(entry);
   res.json({ item, entry });
+});
+
+// dostawcy – tylko manager/admin z uprawnieniem "manage_suppliers"
+router.get("/suppliers", auth, (req, res) => res.json(SUPPLIERS));
+const supplierSchema = z.object({
+  name: z.string().min(2),
+  contact: z.string().min(2),
+  email: z.string().email(),
+  products: z.array(z.string().min(1)).default([]),
+  leadDays: z.number().int().min(0).max(90),
+});
+router.post("/suppliers", auth, requireManageSuppliers, (req, res) => {
+  const parsed = supplierSchema.safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: "Nieprawidłowe dane dostawcy", details: parsed.error.flatten() });
+  const supplier = { id: "d" + (SUPPLIERS.length + 1), ...parsed.data };
+  SUPPLIERS.push(supplier);
+  AUDIT_LOG.unshift({ id: "a" + (AUDIT_LOG.length + 1), at: new Date().toISOString().slice(0, 16).replace("T", " "), user: req.user.login, action: "Dodano dostawcę", target: supplier.name });
+  res.status(201).json(supplier);
+});
+
+// ustawienia sklepu – dostęp do własnych sklepów, zapis wymaga "manage_settings"
+router.get("/shop-settings/:shopId", auth, (req, res) => {
+  const parsed = shopIdSchema.safeParse(req.params.shopId);
+  if (!parsed.success) return res.status(400).json({ error: "Nieprawidłowy sklep" });
+  if (!canAccessShop(req.user, parsed.data)) return res.status(403).json({ error: "forbidden" });
+  const settings = SHOP_SETTINGS.find((s) => s.shopId === parsed.data);
+  if (!settings) return res.status(404).json({ error: "not found" });
+  res.json(settings);
+});
+const settingsSchema = z.object({
+  cutoffHour: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  deliveryDays: z.string().min(2),
+  minOrderValue: z.number().min(0),
+  emailAlerts: z.boolean(),
+});
+router.patch("/shop-settings/:shopId", auth, requireManageSettings, (req, res) => {
+  const parsedId = shopIdSchema.safeParse(req.params.shopId);
+  if (!parsedId.success) return res.status(400).json({ error: "Nieprawidłowy sklep" });
+  if (!canAccessShop(req.user, parsedId.data)) return res.status(403).json({ error: "forbidden" });
+  const parsed = settingsSchema.safeParse(req.body || {});
+  if (!parsed.success) return res.status(400).json({ error: "Nieprawidłowe ustawienia", details: parsed.error.flatten() });
+  const settings = SHOP_SETTINGS.find((s) => s.shopId === parsedId.data);
+  if (!settings) return res.status(404).json({ error: "not found" });
+  Object.assign(settings, parsed.data);
+  AUDIT_LOG.unshift({ id: "a" + (AUDIT_LOG.length + 1), at: new Date().toISOString().slice(0, 16).replace("T", " "), user: req.user.login, action: "Zmiana ustawień sklepu", target: parsedId.data });
+  res.json(settings);
 });
 
 router.get("/audit", auth, (req, res) => res.json(AUDIT_LOG));

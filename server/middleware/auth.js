@@ -3,8 +3,8 @@ const jwt = require("jsonwebtoken");
 const USERS = [
   { id: "u1", login: "anna.sklep1", password: "demo", name: "Anna Nowak", role: "user", shops: ["s1"], permissions: ["view", "order"], twoFactor: false },
   { id: "u2", login: "piotr.sklep2", password: "demo", name: "Piotr Kowalski", role: "user", shops: ["s2"], permissions: ["view", "order"], twoFactor: false },
-  { id: "u3", login: "maria.manager", password: "demo", name: "Maria Wiśniewska", role: "manager", shops: ["s1", "s2", "s3"], permissions: ["view", "order", "approve"], twoFactor: true },
-  { id: "u4", login: "admin", password: "demo", name: "Administrator", role: "admin", shops: ["s1", "s2", "s3", "s4"], permissions: ["view", "order", "approve", "admin"], twoFactor: true },
+  { id: "u3", login: "maria.manager", password: "demo", name: "Maria Wiśniewska", role: "manager", shops: ["s1", "s2", "s3"], permissions: ["view", "order", "approve", "manage_stock", "manage_suppliers", "manage_settings"], twoFactor: true },
+  { id: "u4", login: "admin", password: "demo", name: "Administrator", role: "admin", shops: ["s1", "s2", "s3", "s4"], permissions: ["view", "order", "approve", "admin", "manage_stock", "manage_suppliers", "manage_settings"], twoFactor: true },
   { id: "u5", login: "jan.sklep1", password: "demo", name: "Jan Kowalczyk", role: "user", shops: ["s1"], permissions: ["view"], twoFactor: false },
 ];
 
