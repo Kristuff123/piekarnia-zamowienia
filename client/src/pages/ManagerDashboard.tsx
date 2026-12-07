@@ -4,6 +4,7 @@ import { useT } from "../lib/i18n";
 import { SHOPS, PRODUCTS, SALES, ORDERS, STOCK } from "../lib/data";
 import type { StockItem } from "../lib/data";
 import { apiFetch } from "../lib/api";
+import { forecastTotalByWeek } from "../lib/forecast";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
 
 export default function ManagerDashboard() {
@@ -256,6 +257,24 @@ export default function ManagerDashboard() {
               <Legend />
               <Line type="monotone" dataKey="obecny" stroke="#1b6c80" strokeWidth={2} dot={{ r: 3 }} />
               <Line type="monotone" dataKey="poprzedni" stroke="#cdced1" strokeWidth={2} strokeDasharray="4 4" dot={{ r: 3 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2 className="section">{t("manager.section_forecast")}</h2>
+        <div style={{ height: 220 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={forecastTotalByWeek(shops.map((s) => s.id))}>
+              <CartesianGrid stroke="#f0f1f2" vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <YAxis yAxisId="qty" tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <YAxis yAxisId="rev" orientation="right" tick={{ fontSize: 11, fill: "#5d5f60" }} />
+              <Tooltip />
+              <Legend />
+              <Line yAxisId="qty" type="monotone" dataKey="qty" name={t("shop.col_qty")} stroke="#1b6c80" strokeWidth={2} dot={{ r: 3 }} />
+              <Line yAxisId="rev" type="monotone" dataKey="revenue" name={t("manager.compare_revenue")} stroke="#a86f0c" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

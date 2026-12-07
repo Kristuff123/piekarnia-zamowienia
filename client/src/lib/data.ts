@@ -334,15 +334,46 @@ export interface SaleRow {
   date: string;
 }
 
-export const SALES: SaleRow[] = [
-  { shop: "s1", product: "p1", qty: 120, revenue: 540, date: "2026-10-28" },
-  { shop: "s1", product: "p6", qty: 90, revenue: 315, date: "2026-10-28" },
-  { shop: "s1", product: "p4", qty: 8, revenue: 304, date: "2026-10-28" },
-  { shop: "s2", product: "p3", qty: 200, revenue: 180, date: "2026-10-28" },
-  { shop: "s2", product: "p1", qty: 60, revenue: 270, date: "2026-10-28" },
-  { shop: "s2", product: "p6", qty: 70, revenue: 245, date: "2026-10-28" },
-  { shop: "s3", product: "p1", qty: 150, revenue: 675, date: "2026-10-28" },
-  { shop: "s3", product: "p8", qty: 12, revenue: 624, date: "2026-10-28" },
-  { shop: "s4", product: "p6", qty: 50, revenue: 175, date: "2026-10-28" },
-  { shop: "s4", product: "p2", qty: 30, revenue: 156, date: "2026-10-28" },
+const SALES_LAST_WEEK = [
+  { shop: "s1", product: "p1", qty: 120, revenue: 540 },
+  { shop: "s1", product: "p6", qty: 90, revenue: 315 },
+  { shop: "s1", product: "p4", qty: 8, revenue: 304 },
+  { shop: "s2", product: "p3", qty: 200, revenue: 180 },
+  { shop: "s2", product: "p1", qty: 60, revenue: 270 },
+  { shop: "s2", product: "p6", qty: 70, revenue: 245 },
+  { shop: "s3", product: "p1", qty: 150, revenue: 675 },
+  { shop: "s3", product: "p8", qty: 12, revenue: 624 },
+  { shop: "s4", product: "p6", qty: 50, revenue: 175 },
+  { shop: "s4", product: "p2", qty: 30, revenue: 156 },
 ];
+
+/**
+ * Historia sprzedaży (tygodniowe zdjęcia) na potrzeby prognozowania popytu.
+ * Dane mockowe: deterministyczny trend wzrostowy + wahania tygodniowe.
+ */
+export const SALES_HISTORY: SaleRow[] = (() => {
+  const dates = [
+    "2026-09-16",
+    "2026-09-23",
+    "2026-09-30",
+    "2026-10-07",
+    "2026-10-14",
+    "2026-10-21",
+    "2026-10-28",
+  ];
+  const rows: SaleRow[] = [];
+  dates.forEach((date, i) => {
+    const trend = 0.9 + i * 0.02;
+    SALES_LAST_WEEK.forEach((s) => {
+      const seed = (s.product.charCodeAt(1) * 7 + s.shop.charCodeAt(1) * 13 + i * 17) % 11;
+      const seasonal = 1 + (seed - 5) / 40;
+      const qty = Math.max(1, Math.round(s.qty * trend * seasonal));
+      const revenue = Math.round(qty * (s.revenue / s.qty));
+      rows.push({ ...s, qty, revenue, date });
+    });
+  });
+  return rows;
+})();
+
+/** Bieżący tydzień (ostatnie zdjęcie) – używany przez dashboardy. */
+export const SALES: SaleRow[] = SALES_HISTORY.filter((r) => r.date === "2026-10-28");

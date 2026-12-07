@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
 import { PRODUCTS, MIN_QTY, SHOPS, Order, ORDERS, CAKES, ALLERGIES, Cake, CakeConfig, OrderLine, TEMPLATES, reserveStock } from "../lib/data";
 import { apiFetch } from "../lib/api";
+import { forecastRows } from "../lib/forecast";
 import { Plus, Trash2 } from "lucide-react";
 
 export default function OrderPage() {
@@ -41,6 +42,15 @@ export default function OrderPage() {
     });
     setQty(newQty);
     setCakeLines(newCakes);
+  };
+
+  const applyForecast = () => {
+    const rows = forecastRows([shopId]);
+    const next = { ...qty };
+    rows.forEach((f) => {
+      next[f.product] = Math.max(mins[f.product] ?? 0, f.forecastQty);
+    });
+    setQty(next);
   };
 
   const saveTemplate = () => {
@@ -227,6 +237,7 @@ export default function OrderPage() {
         <button className={`btn ${tab === "torty" ? "btn-primary" : ""}`} onClick={() => setTab("torty")}>{t("order.tab_cakes")}</button>
         <button className="btn" onClick={() => setScanning(true)}>{t("order.btn_scan")}</button>
         <button className="btn" onClick={repeatLast}>{t("order.btn_repeat")}</button>
+        <button className="btn" onClick={applyForecast}>{t("order.btn_forecast")}</button>
         <select className="input" style={{ width: 200 }} onChange={(e) => loadTemplate(e.target.value)} defaultValue="">
           <option value="">{t("order.load_template")}</option>
           {TEMPLATES.filter((t) => t.shop === shopId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
