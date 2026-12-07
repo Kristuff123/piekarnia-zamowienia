@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useT } from "../lib/i18n";
-import { PRODUCTS, MIN_QTY, SHOPS, Order, ORDERS, CAKES, ALLERGIES, Cake, CakeConfig, OrderLine, TEMPLATES, reserveStock } from "../lib/data";
+import { PRODUCTS, MIN_QTY, SHOPS, Order, ORDERS, CAKES, ALLERGIES, Cake, CakeConfig, OrderLine, reserveStock } from "../lib/data";
+import type { OrderTemplate } from "../lib/data";
 import { apiFetch } from "../lib/api";
 import { forecastRows } from "../lib/forecast";
+import { loadTemplates, persistTemplates } from "../lib/templates";
 import { Plus, Trash2 } from "lucide-react";
 
 export default function OrderPage() {
@@ -30,6 +32,15 @@ export default function OrderPage() {
   const [scanning, setScanning] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [templateName, setTemplateName] = useState("");
+  const [templates, setTemplates] = useState<OrderTemplate[]>(() => loadTemplates());
+  const [selectedTemplate, setSelectedTemplate] = useState("");
+  const [templateMsg, setTemplateMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const commitTemplates = (next: OrderTemplate[], okKey: "order.template_saved" | "order.template_deleted") => {
+    setTemplates(next);
+    const ok = persistTemplates(next);
+    setTemplateMsg({ kind: ok ? "ok" : "error", text: t(ok ? okKey : "order.template_storage_error") });
+  };
 
   const repeatLast = () => {
     const last = ORDERS.find((o) => o.shop === shopId);
@@ -59,22 +70,32 @@ export default function OrderPage() {
       ...cakeLines,
     ];
     if (lines.length === 0) return;
-    TEMPLATES.unshift({ id: "t-" + Date.now(), shop: shopId, user: user!.id, name: templateName || `Szablon ${TEMPLATES.length + 1}`, lines, createdAt: new Date().toISOString().slice(0, 16).replace("T", " ") });
+    const name = templateName.trim() || `${t("order.template_default_name")} ${templates.length + 1}`;
+    const next: OrderTemplate = { id: "t-" + Date.now(), shop: shopId, user: user!.id, name, lines, createdAt: new Date().toISOString().slice(0, 16).replace("T", " ") };
+    commitTemplates([next, ...templates], "order.template_saved");
+    setSelectedTemplate(next.id);
     setTemplateName("");
   };
 
   const loadTemplate = (id: string) => {
-    const t = TEMPLATES.find((x) => x.id === id);
-    if (!t) return;
+    const tpl = templates.find((x) => x.id === id);
+    if (!tpl) return;
     const newQty: Record<string, number> = {};
     PRODUCTS.forEach((p) => (newQty[p.id] = mins[p.id] ?? 0));
     const newCakes: OrderLine[] = [];
-    t.lines.forEach((l) => {
+    tpl.lines.forEach((l) => {
       if (l.kind === "product") newQty[l.ref] = (newQty[l.ref] ?? 0) + l.qty;
       else newCakes.push({ ...l });
     });
     setQty(newQty);
     setCakeLines(newCakes);
+    setSelectedTemplate(id);
+  };
+
+  const deleteTemplate = () => {
+    if (!selectedTemplate) return;
+    commitTemplates(templates.filter((x) => x.id !== selectedTemplate), "order.template_deleted");
+    setSelectedTemplate("");
   };
 
   // cake configurator state
@@ -238,13 +259,22 @@ export default function OrderPage() {
         <button className="btn" onClick={() => setScanning(true)}>{t("order.btn_scan")}</button>
         <button className="btn" onClick={repeatLast}>{t("order.btn_repeat")}</button>
         <button className="btn" onClick={applyForecast}>{t("order.btn_forecast")}</button>
-        <select className="input" style={{ width: 200 }} onChange={(e) => loadTemplate(e.target.value)} defaultValue="">
+        <select className="input" style={{ width: 200 }} value={selectedTemplate} onChange={(e) => loadTemplate(e.target.value)}>
           <option value="">{t("order.load_template")}</option>
-          {TEMPLATES.filter((t) => t.shop === shopId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {templates.filter((x) => x.shop === shopId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
+        <button className="btn" onClick={deleteTemplate} disabled={!selectedTemplate} aria-label={t("order.btn_delete_template")} title={t("order.btn_delete_template")}>
+          <Trash2 size={14} />
+        </button>
         <input className="input" style={{ width: 160 }} placeholder={t("order.template_name")} value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
         <button className="btn" onClick={saveTemplate}>{t("order.btn_save_template")}</button>
       </div>
+
+      {templateMsg && (
+        <p role="status" style={{ fontSize: 12, margin: 0, color: templateMsg.kind === "ok" ? "var(--accent)" : "var(--negative)" }}>
+          {templateMsg.text}
+        </p>
+      )}
 
       {scanning && (
         <div className="card" style={{ padding: 0, overflow: "hidden", position: "relative" }}>
